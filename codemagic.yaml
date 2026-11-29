@@ -1,55 +1,42 @@
 
-workflows:
-  ios-unsigned-ipa:
-    name: CurConv iOS unsigned IPA
-    instance_type: mac_mini_m2
-    max_build_duration: 60
-
-    environment:
-      flutter: stable
-      xcode: latest
-      cocoapods: default
-
-    scripts:
-      - name: Get Flutter packages
-        script: flutter pub get
-
-      - name: Check Firebase iOS configuration
-        script: |
-          test -f ios/Runner/GoogleService-Info.plist
-          test -f ios/Podfile
-
-      - name: Install CocoaPods dependencies
-        script: |
-          cd ios
-          pod install --repo-update
-          cd ..
-
-      - name: Build unsigned iOS app
-        script: flutter build ios --debug --no-codesign
-
-      - name: Package unsigned IPA
+      - name: Build unsigned iOS Release
         script: |
           set -e
 
-          APP_PATH="build/ios/iphoneos/Runner.app"
+          flutter pub get
+
+          cd ios
+          pod install
+          cd ..
+
+          xcodebuild \
+            -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/ios/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned Release IPA
+        script: |
+          set -e
+
+          APP_PATH="build/ios/DerivedData/Build/Products/Release-iphoneos/Runner.app"
 
           if [ ! -d "$APP_PATH" ]; then
-            echo "ERROR: Runner.app was not found"
+            echo "ERROR: Release Runner.app was not found"
             exit 1
           fi
 
           mkdir -p build/ios/iphoneos/Payload
-
           rm -rf build/ios/iphoneos/Payload/Runner.app
+
           cp -R "$APP_PATH" build/ios/iphoneos/Payload/
 
           cd build/ios/iphoneos
           rm -f CurConv-unsigned.ipa
           zip -qr CurConv-unsigned.ipa Payload
-
-          echo "Unsigned IPA packaging completed"
-
-    artifacts:
-      - build/ios/iphoneos/CurConv-unsigned.ipa
-      - build/ios/iphoneos/Runner.app
