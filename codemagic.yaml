@@ -1,3 +1,4 @@
+
 workflows:
   ios-unsigned-ipa:
     name: CurConv iOS unsigned IPA
@@ -10,11 +11,6 @@ workflows:
       cocoapods: default
 
     scripts:
-      - name: Verify Flutter and Dart toolchain
-        script: |
-          flutter --version
-          dart --version
-
       - name: Get Flutter packages
         script: flutter pub get
 
@@ -23,24 +19,37 @@ workflows:
           test -f ios/Runner/GoogleService-Info.plist
           test -f ios/Podfile
 
-      - name: Sync and diagnose CocoaPods lockfiles
+      - name: Install CocoaPods dependencies
         script: |
-          flutter pub get
           cd ios
           pod install --repo-update
-          echo "Comparing Podfile.lock with Pods/Manifest.lock"
-          diff -u Podfile.lock Pods/Manifest.lock || echo "NOTICE: CocoaPods lockfiles differ"
           cd ..
 
-      - name: Build unsigned iOS app (Firebase SPM)
-        script: flutter build ios --release --no-codesign
+      - name: Build unsigned iOS app
+        script: flutter build ios --debug --no-codesign
 
       - name: Package unsigned IPA
         script: |
+          set -e
+
+          APP_PATH="build/ios/iphoneos/Runner.app"
+
+          if [ ! -d "$APP_PATH" ]; then
+            echo "ERROR: Runner.app was not found"
+            exit 1
+          fi
+
+          mkdir -p build/ios/iphoneos/Payload
+
+          rm -rf build/ios/iphoneos/Payload/Runner.app
+          cp -R "$APP_PATH" build/ios/iphoneos/Payload/
+
           cd build/ios/iphoneos
-          mkdir -p Payload
-          cp -R Runner.app Payload/
+          rm -f CurConv-unsigned.ipa
           zip -qr CurConv-unsigned.ipa Payload
 
+          echo "Unsigned IPA packaging completed"
+
     artifacts:
-      - build/ios/iphoneos/*.ipa
+      - build/ios/iphoneos/CurConv-unsigned.ipa
+      - build/ios/iphoneos/Runner.app
