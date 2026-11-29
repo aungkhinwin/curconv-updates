@@ -1,18 +1,41 @@
+
 workflows:
-  # သင့်ရဲ့ လက်ရှိ Workflow အမည်ကို ဒီနေရာမှာ မပြောင်းပါနဲ့
-  ios-workflow:
+  curconv-ios:
     name: CurConv iOS
+    max_build_duration: 120
     instance_type: mac_mini_m2
 
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+
     scripts:
-      - name: Build unsigned iOS Release
+      - name: Get Flutter packages
         script: |
           set -e
           flutter pub get
 
+      - name: Install CocoaPods dependencies
+        script: |
+          set -e
+
           cd ios
-          pod install
+
+          rm -rf Pods
+
+          pod install --repo-update
+
+          if ! diff -q Podfile.lock Pods/Manifest.lock; then
+            echo "ERROR: CocoaPods lock files do not match"
+            exit 1
+          fi
+
           cd ..
+
+      - name: Build unsigned iOS Release
+        script: |
+          set -e
 
           xcodebuild \
             -workspace ios/Runner.xcworkspace \
@@ -38,13 +61,18 @@ workflows:
           fi
 
           mkdir -p build/ios/iphoneos/Payload
+
           rm -rf build/ios/iphoneos/Payload/Runner.app
+
           cp -R "$APP_PATH" build/ios/iphoneos/Payload/
 
           cd build/ios/iphoneos
+
           rm -f CurConv-unsigned.ipa
+
           zip -qr CurConv-unsigned.ipa Payload
 
     artifacts:
       - build/ios/iphoneos/CurConv-unsigned.ipa
       - build/ios/DerivedData/Build/Products/Release-iphoneos/Runner.app
+      - /tmp/xcodebuild_logs/*.log
