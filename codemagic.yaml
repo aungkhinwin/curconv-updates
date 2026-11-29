@@ -37,6 +37,16 @@ workflows:
         script: |
           set -e
 
+          echo "========== PODS LOCK DIAGNOSTIC =========="
+          echo "Current directory: $PWD"
+          echo "Podfile.lock:"
+          ls -l ios/Podfile.lock
+          echo "Pods/Manifest.lock:"
+          ls -l ios/Pods/Manifest.lock
+          echo "----- Compare lock files -----"
+          diff -u ios/Podfile.lock ios/Pods/Manifest.lock || true
+          echo "========== END DIAGNOSTIC =========="
+
           xcodebuild \
             -workspace ios/Runner.xcworkspace \
             -scheme Runner \
@@ -44,6 +54,8 @@ workflows:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build/ios/DerivedData \
+            PODS_PODFILE_DIR_PATH="$PWD/ios" \
+            PODS_ROOT="$PWD/ios/Pods" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
