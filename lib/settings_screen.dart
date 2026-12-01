@@ -432,16 +432,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           },
                         ),
                         SizedBox(height: MediaQuery.sizeOf(context).width < 400 ? 8 : 12),
-                        _switchRow(
-                          icon: Icons.volume_up_outlined,
-                          title: 'Sound',
-                          subtitle: 'ဂဏန်းခလုတ်နှိပ်သည့်အခါ အသံဖွင့်ရန်',
-                          value: _keySoundEnabled,
-                          onChanged: (value) {
-                            setState(() => _keySoundEnabled = value);
-                            _queueSave();
-                          },
-                        ),
                         SizedBox(height: MediaQuery.sizeOf(context).width < 400 ? 8 : 12),
                         _switchRow(
                           icon: Icons.vibration,
@@ -461,7 +451,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         _switchRow(
                           icon: Icons.numbers_rounded,
                           title: 'Thousand Separator',
-                          subtitle: 'ဂဏန်းများတွင် ထောင်ဂဏန်း ကော်မာ (,) ပြရန်',
+                          subtitle: 'ထောင်ဂဏန်း ကော်မာ (,) ပြရန်',
                           value: _thousandSeparator,
                           onChanged: (value) {
                             setState(() => _thousandSeparator = value);
