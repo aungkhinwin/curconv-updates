@@ -1,36 +1,95 @@
-# DRAFT - NOT YET TESTED.
-# This build will FAIL until the project has an ios/ folder and a
-# GoogleService-Info.plist (see the report). Do not treat it as working.
 workflows:
-  ios-unsigned-ipa:
-    name: CurConv iOS unsigned IPA (for Sideloadly)
+  curconv-ios:
+    name: CurConv iOS
+    max_build_duration: 120
     instance_type: mac_mini_m2
-    max_build_duration: 60
+
     environment:
       flutter: stable
       xcode: latest
       cocoapods: default
+
     scripts:
-      - name: Get packages
-        script: flutter pub get
-      - name: Check iOS folder exists
+      - name: Get Flutter packages
         script: |
-          if [ ! -d ios ]; then
-            echo "ERROR: ios/ folder missing. Run: flutter create --platforms=ios ."
+          set -e
+          flutter pub get
+
+      - name: Install CocoaPods dependencies (Firebase plugin diagnostic)
+        script: |
+          set -e
+
+          echo "========== FLUTTER PACKAGE CHECK =========="
+          flutter pub get
+
+          echo "----- firebase_core plugin directory -----"
+          ls -la ios/.symlinks/plugins/firebase_core/ios/ || true
+
+          echo "----- firebase_core podspec check -----"
+          if [ -f ios/.symlinks/plugins/firebase_core/ios/firebase_core.podspec ]; then
+            echo "firebase_core.podspec FOUND"
+          else
+            echo "ERROR: firebase_core.podspec NOT FOUND"
+            echo "Flutter plugin symlink or package resolution is missing."
             exit 1
           fi
-      - name: Install CocoaPods dependencies
-        script: |
+
+          echo "========== COCOAPODS INSTALL =========="
           cd ios
+
+          rm -rf Pods
           pod install --repo-update
-      - name: Build unsigned iOS app
-        script: flutter build ios --release --no-codesign
-      - name: Package unsigned IPA
+
+          echo "----- Pod lock comparison -----"
+          if [ -f Podfile.lock ] && [ -f Pods/Manifest.lock ]; then
+            diff -u Podfile.lock Pods/Manifest.lock || true
+          else
+            echo "Podfile.lock or Pods/Manifest.lock is missing"
+          fi
+
+          echo "========== END COCOAPODS DIAGNOSTIC =========="
+          cd ..
+
+      - name: Build unsigned iOS Release
         script: |
+          set -e
+
+          xcodebuild \
+            -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/ios/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned Release IPA
+        script: |
+          set -e
+
+          APP_PATH="build/ios/DerivedData/Build/Products/Release-iphoneos/Runner.app"
+
+          if [ ! -d "$APP_PATH" ]; then
+            echo "ERROR: Release Runner.app was not found"
+            exit 1
+          fi
+
+          mkdir -p build/ios/iphoneos/Payload
+
+          rm -rf build/ios/iphoneos/Payload/Runner.app
+
+          cp -R "$APP_PATH" build/ios/iphoneos/Payload/
+
           cd build/ios/iphoneos
-          mkdir -p Payload
-          cp -R Runner.app Payload/
+
+          rm -f CurConv-unsigned.ipa
+
           zip -qr CurConv-unsigned.ipa Payload
-          rm -rf Payload
+
     artifacts:
-      - build/ios/iphoneos/*.ipa
+      - build/ios/iphoneos/CurConv-unsigned.ipa
+      - build/ios/DerivedData/Build/Products/Release-iphoneos/Runner.app
+      - /tmp/xcodebuild_logs/*.log
